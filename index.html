@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>区县国资穿透式监管驾驶舱</title>
+<script src="./echarts.min.js"></script>
+<style>
+:root{
+  --bg:#050b16;--bg2:#081326;--panel:rgba(13,28,51,.72);--panel-bd:rgba(0,212,255,.16);
+  --cyan:#00D4FF;--cyan-d:rgba(0,212,255,.5);--green:#00e5a8;--yellow:#ffc247;--red:#ff4d5a;
+  --purple:#9b8cff;--blue:#3d8bff;--txt:#e8f3ff;--txt2:#8fa9c9;--txt3:#5b7396;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  font-family:"Microsoft YaHei","PingFang SC","Segoe UI",sans-serif;
+  background:var(--bg);color:var(--txt);overflow:hidden;
+  font-variant-numeric:tabular-nums;
+}
+/* ============ 背景氛围 ============ */
+.bg-fx{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(ellipse 70% 50% at 50% -10%,rgba(0,140,200,.16),transparent 70%),
+    radial-gradient(ellipse 50% 40% at 10% 110%,rgba(0,90,180,.12),transparent 70%),
+    linear-gradient(180deg,#050b16,#071224 60%,#050b16);
+}
+.bg-fx::after{content:"";position:absolute;inset:0;opacity:.25;
+  background-image:linear-gradient(rgba(0,212,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,.05) 1px,transparent 1px);
+  background-size:44px 44px;mask-image:linear-gradient(180deg,#000,transparent 80%);
+}
+/* ============ 布局 ============ */
+.dashboard{position:relative;z-index:1;height:100vh;display:flex;flex-direction:column;padding:12px 18px 14px;gap:11px}
+/* 顶部 */
+header{display:flex;align-items:center;justify-content:space-between;height:60px;flex:none;position:relative;
+  border-bottom:1px solid rgba(0,212,255,.16)}
+header::after{content:"";position:absolute;bottom:-1px;left:50%;transform:translateX(-50%);width:38%;height:2px;
+  background:linear-gradient(90deg,transparent,var(--cyan),transparent);box-shadow:0 0 14px var(--cyan)}
+.brand{display:flex;align-items:center;gap:13px}
+.logo{width:38px;height:38px;display:grid;place-items:center;position:relative;
+  border:1px solid var(--cyan);transform:rotate(45deg);border-radius:6px;box-shadow:0 0 18px rgba(0,212,255,.3) inset,0 0 12px rgba(0,212,255,.2)}
+.logo span{transform:rotate(-45deg);font-size:18px;font-weight:800;color:var(--cyan)}
+.title h1{font-size:21px;letter-spacing:3px;font-weight:700;line-height:1.2;
+  background:linear-gradient(90deg,#fff,#9fe8ff 55%,#fff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.title p{font-size:10px;color:var(--txt3);letter-spacing:2.4px;margin-top:4px}
+.hd-right{display:flex;align-items:center;gap:18px}
+.hd-chip{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--txt2);
+  background:rgba(0,212,255,.06);border:1px solid rgba(0,212,255,.14);padding:7px 12px;border-radius:4px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 9px var(--green);animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.8)}}
+.clock{font-size:22px;font-weight:600;letter-spacing:1px;color:#fff}
+.clock small{font-size:11px;color:var(--txt3);margin-left:7px;font-weight:400}
+/* KPI 行 */
+.kpi-row{display:grid;grid-template-columns:repeat(6,1fr);gap:11px;flex:none}
+.kpi{position:relative;background:var(--panel);border:1px solid var(--panel-bd);border-radius:6px;padding:13px 15px 12px;
+  overflow:hidden;backdrop-filter:blur(6px)}
+.kpi::before{content:"";position:absolute;top:0;left:0;width:3px;height:100%;background:var(--accent,var(--cyan));box-shadow:0 0 12px var(--accent,var(--cyan))}
+.kpi::after{content:"";position:absolute;right:-16px;top:-16px;width:62px;height:62px;border-radius:50%;
+  background:radial-gradient(circle,var(--accent,var(--cyan)),transparent 70%);opacity:.07}
+.kpi .lab{font-size:12px;color:var(--txt2);display:flex;align-items:center;gap:6px;letter-spacing:.5px}
+.kpi .lab i{font-style:normal;font-size:9px;padding:1px 5px;border:1px solid currentColor;border-radius:3px;opacity:.7}
+.kpi .val{font-size:29px;font-weight:700;color:#fff;margin:7px 0 3px;line-height:1;letter-spacing:.5px}
+.kpi .val em{font-style:normal;font-size:13px;color:var(--txt2);margin-left:3px;font-weight:400}
+.kpi .foot{font-size:10.5px;color:var(--txt3);display:flex;align-items:center;gap:5px}
+.up{color:var(--red)}.down{color:var(--green)}.neutral{color:var(--cyan)}
+/* 主体 */
+.main{flex:1;display:grid;grid-template-columns:1fr 1.28fr 1fr;gap:11px;min-height:0}
+.col{display:flex;flex-direction:column;gap:11px;min-height:0}
+.panel{position:relative;flex:1;min-height:0;background:var(--panel);border:1px solid var(--panel-bd);border-radius:6px;
+  padding:11px 13px;display:flex;flex-direction:column;backdrop-filter:blur(6px);overflow:hidden}
+.panel::before,.panel::after{content:"";position:absolute;width:12px;height:12px;pointer-events:none}
+.panel::before{top:-1px;left:-1px;border-top:2px solid var(--cyan);border-left:2px solid var(--cyan);border-radius:6px 0 0 0}
+.panel::after{bottom:-1px;right:-1px;border-bottom:2px solid var(--cyan);border-right:2px solid var(--cyan);border-radius:0 0 6px 0}
+.pt{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;flex:none}
+.pt h2{font-size:13.5px;font-weight:600;letter-spacing:1px;color:#dff1ff;display:flex;align-items:center;gap:8px}
+.pt h2::before{content:"";width:3px;height:13px;background:var(--cyan);box-shadow:0 0 8px var(--cyan);border-radius:2px}
+.pt .ext{font-size:10.5px;color:var(--txt3);display:flex;gap:10px}
+.chart{flex:1;min-height:0;width:100%}
+/* 筛选 */
+.tabs{display:flex;gap:4px}
+.tab{font-size:10.5px;color:var(--txt2);padding:3px 9px;border-radius:3px;cursor:pointer;border:1px solid transparent;transition:.2s}
+.tab:hover{color:#fff}
+.tab.on{color:var(--cyan);border-color:rgba(0,212,255,.35);background:rgba(0,212,255,.1)}
+/* 预警列表 */
+.warn-list{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:7px}
+.warn{display:flex;gap:9px;align-items:flex-start;background:rgba(255,77,90,.055);border:1px solid rgba(255,77,90,.16);
+  border-left:2px solid var(--red);border-radius:4px;padding:8px 10px;transition:.2s}
+.warn:hover{background:rgba(255,77,90,.12);transform:translateX(2px)}
+.warn .lv{flex:none;font-size:9px;font-weight:700;padding:2px 5px;border-radius:3px;background:var(--red);color:#160106;margin-top:1px}
+.warn.mid{background:rgba(255,194,71,.05);border-color:rgba(255,194,71,.16);border-left-color:var(--yellow)}
+.warn.mid .lv{background:var(--yellow);color:#241900}
+.warn .c{flex:1;min-width:0}
+.warn .c b{display:block;font-size:11.5px;font-weight:600;color:#f4e9ea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.warn.mid .c b{color:#f6eeda}
+.warn .c span{font-size:10px;color:var(--txt3);display:block;margin-top:3px}
+.warn time{font-size:9.5px;color:var(--txt3);flex:none}
+/* 底部表格 */
+.bottom{flex:none;height:176px;display:flex;flex-direction:column}
+.tb-wrap{flex:1;min-height:0;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:11.5px}
+thead th{position:sticky;top:0;background:#0c1c33;color:var(--cyan);font-weight:600;text-align:left;padding:8px 10px;
+  white-space:nowrap;border-bottom:1px solid rgba(0,212,255,.2);z-index:2;font-size:10.5px;letter-spacing:.3px}
+tbody td{padding:7px 10px;border-bottom:1px solid rgba(120,160,200,.08);color:#cfe0f5;white-space:nowrap}
+tbody tr{cursor:pointer;transition:.15s}
+tbody tr:hover{background:rgba(0,212,255,.09)}
+tbody tr:hover td{color:#fff}
+.tag{font-size:9.5px;padding:2px 7px;border-radius:10px;font-weight:600}
+.t-ok{background:rgba(0,229,168,.14);color:var(--green);border:1px solid rgba(0,229,168,.3)}
+.t-watch{background:rgba(255,194,71,.14);color:var(--yellow);border:1px solid rgba(255,194,71,.3)}
+.t-risk{background:rgba(255,77,90,.14);color:var(--red);border:1px solid rgba(255,77,90,.3)}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+/* 弹窗 */
+.mask{position:fixed;inset:0;background:rgba(2,8,18,.78);backdrop-filter:blur(4px);z-index:50;display:none;place-items:center}
+.mask.show{display:grid}
+.modal{width:min(680px,92vw);background:linear-gradient(160deg,#0d2038,#09182b);border:1px solid rgba(0,212,255,.35);
+  border-radius:8px;box-shadow:0 0 60px rgba(0,150,220,.25);padding:22px 24px;position:relative}
+.modal h3{font-size:17px;color:#fff;margin-bottom:4px;display:flex;align-items:center;gap:10px}
+.modal h3::before{content:"";width:4px;height:17px;background:var(--cyan);box-shadow:0 0 10px var(--cyan);border-radius:2px}
+.modal .sub{font-size:11px;color:var(--txt3);margin-bottom:18px;padding-left:14px}
+.mclose{position:absolute;right:16px;top:14px;cursor:pointer;color:var(--txt2);font-size:20px;line-height:1}
+.mclose:hover{color:#fff}
+.mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}
+.mcell{background:rgba(0,212,255,.05);border:1px solid rgba(0,212,255,.12);border-radius:5px;padding:11px}
+.mcell .k{font-size:10.5px;color:var(--txt2)}
+.mcell .v{font-size:18px;color:#fff;font-weight:700;margin-top:5px}
+.mcell .v em{font-size:11px;color:var(--txt2);font-style:normal;font-weight:400}
+.msection{font-size:12px;color:var(--cyan);margin:15px 0 9px;letter-spacing:1px;display:flex;align-items:center;gap:8px}
+.msection::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(0,212,255,.3),transparent)}
+.bar-row{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:11px}
+.bar-row .bl{width:92px;color:var(--txt2);flex:none}
+.bar-row .bt{flex:1;height:8px;background:rgba(255,255,255,.06);border-radius:4px;overflow:hidden}
+.bar-row .bt i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,rgba(0,212,255,.4),var(--cyan))}
+.bar-row .bv{width:66px;text-align:right;color:#fff;flex:none;font-weight:600}
+.note{font-size:10px;color:var(--txt3);margin-top:14px;line-height:1.7}
+::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:rgba(0,212,255,.25);border-radius:3px}
+::-webkit-scrollbar-track{background:transparent}
+@media(max-width:1200px){.kpi-row{grid-template-columns:repeat(3,1fr)}.main{grid-template-columns:1fr 1fr}.col:nth-child(3){display:none}}
+</style>
+</head>
+<body>
+<div class="bg-fx"></div>
+<div class="dashboard">
+
+  <!-- ===== 顶部 ===== -->
+  <header>
+    <div class="brand">
+      <div class="logo"><span>国</span></div>
+      <div class="title">
+        <h1>区县国资穿透式监管驾驶舱</h1>
+        <p>STATE-OWNED ASSETS SUPERVISION · 全口径资产一屏统览</p>
+      </div>
+    </div>
+    <div class="hd-right">
+      <div class="hd-chip"><span class="dot"></span>数据实时接入中</div>
+      <div class="hd-chip">行政区划：<b style="color:#fff;margin-left:4px">滨江区</b></div>
+      <div class="clock"><span id="clock">--:--:--</span><small id="date">----年--月--日</small></div>
+    </div>
+  </header>
+
+  <!-- ===== KPI ===== -->
+  <section class="kpi-row" id="kpiRow"></section>
+
+  <!-- ===== 主体三列 ===== -->
+  <section class="main">
+    <!-- 左列 -->
+    <div class="col">
+      <div class="panel">
+        <div class="pt"><h2>全口径资产构成</h2><div class="ext">单位：亿元</div></div>
+        <div class="chart" id="c-asset"></div>
+      </div>
+      <div class="panel">
+        <div class="pt"><h2>行政事业性资产分类</h2><div class="ext">占比 / 原值</div></div>
+        <div class="chart" id="c-adm"></div>
+      </div>
+    </div>
+
+    <!-- 中列 -->
+    <div class="col">
+      <div class="panel" style="flex:1.35">
+        <div class="pt">
+          <h2>资产总额与负债趋势</h2>
+          <div class="tabs" id="trendTabs">
+            <span class="tab" data-k="12">近12月</span>
+            <span class="tab on" data-k="6">近6月</span>
+            <span class="tab" data-k="3">近3月</span>
+          </div>
+        </div>
+        <div class="chart" id="c-trend"></div>
+      </div>
+      <div class="panel">
+        <div class="pt"><h2>区属国企营业收入 TOP</h2><div class="ext">2026年度 · 亿元</div></div>
+        <div class="chart" id="c-revenue"></div>
+      </div>
+    </div>
+
+    <!-- 右列 -->
+    <div class="col">
+      <div class="panel" style="flex:.82">
+        <div class="pt"><h2>资产负债率监测</h2><div class="ext">预警线 65%</div></div>
+        <div class="chart" id="c-gauge"></div>
+      </div>
+      <div class="panel">
+        <div class="pt"><h2>企业健康度画像</h2><div class="ext">共 28 户</div></div>
+        <div class="chart" id="c-health"></div>
+      </div>
+      <div class="panel">
+        <div class="pt"><h2>实时风险预警</h2><div class="ext" id="warnCount" style="color:var(--red)">12 条待处置</div></div>
+        <div class="warn-list" id="warnList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 底部明细 ===== -->
+  <section class="panel bottom">
+    <div class="pt"><h2>区属国有企业财务明细（穿透至一级集团）</h2>
+      <div class="ext">点击任意行查看穿透详情 →</div></div>
+    <div class="tb-wrap">
+      <table>
+        <thead><tr>
+          <th>序号</th><th>企业名称</th><th>企业层级</th><th class="num">资产总额(亿)</th>
+          <th class="num">负债总额(亿)</th><th class="num">资产负债率</th><th class="num">营业收入(亿)</th>
+          <th class="num">利润总额(亿)</th><th class="num">同比</th><th>健康状态</th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- ===== 穿透详情弹窗 ===== -->
+<div class="mask" id="mask">
+  <div class="modal">
+    <span class="mclose" id="mclose">×</span>
+    <h3 id="mName">企业详情</h3>
+    <div class="sub" id="mSub">穿透视图 · 一级集团</div>
+    <div class="mgrid" id="mGrid"></div>
+    <div class="msection">下属企业资产分布 TOP5</div>
+    <div id="mBars"></div>
+    <div class="note" id="mNote"></div>
+  </div>
+</div>
+
+<script>
+/* ================= 数据模型（区县级国资全口径） ================= */
+const DATA = {
+  kpis:[
+    {lab:'监管企业总数',val:'28',unit:'户',foot:'一级集团 6 户 · 二级企业 22 户',c:'var(--cyan)',trend:'较上年 +2 户',cls:'up'},
+    {lab:'全口径资产总额',val:'486.32',unit:'亿元',foot:'国企 312.68 亿 · 行政事业 173.64 亿',c:'var(--blue)',trend:'同比 +8.6%',cls:'up'},
+    {lab:'负债总额',val:'268.41',unit:'亿元',foot:'国企经营性负债合计',c:'var(--purple)',trend:'同比 +5.2%',cls:'up'},
+    {lab:'资产负债率',val:'55.19',unit:'%',foot:'处于合理区间（警戒线 65%）',c:'var(--green)',trend:'较年初 -1.8pct',cls:'down'},
+    {lab:'本年营业收入',val:'86.54',unit:'亿元',foot:'28 户监管企业累计',c:'var(--yellow)',trend:'同比 +12.4%',cls:'up'},
+    {lab:'利润总额',val:'7.32',unit:'亿元',foot:'净资产收益率 3.6%',c:'var(--red)',trend:'同比 +6.9%',cls:'up'}
+  ],
+  asset:{state:312.68,adm:173.64,city:96.4,land:41.2,equip:22.8,other:13.24},
+  adm:[
+    {n:'房屋及构筑物',v:68.9},{n:'土地使用权',v:41.2},{n:'通用设备',v:22.6},
+    {n:'专用设备',v:18.4},{n:'在建工程',v:12.7},{n:'交通运输设备',v:6.3},{n:'其他资产',v:3.54}
+  ],
+  trend:{
+    m:['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'],
+    asset:[431.2,436.8,441.5,447.2,452.9,458.6,463.1,468.7,474.3,479.8,483.1,486.32],
+    debt:[241.6,244.3,247.8,250.2,253.9,256.4,258.8,261.3,263.7,265.9,267.2,268.41]
+  },
+  revenue:[
+    {n:'滨江城投集团',v:24.8},{n:'国资运营公司',v:17.6},{n:'交通产业集团',v:13.2},
+    {n:'水务环境集团',v:9.8},{n:'文旅发展集团',v:7.4},{n:'高新产业投资',v:6.2}
+  ],
+  health:[{n:'健康',v:19},{n:'关注',v:6},{n:'预警',v:3}],
+  warns:[
+    {lv:'高风险',n:'滨江城投集团：3.2亿元债务将于30日内到期，偿债资金尚未落实',t:'10秒前'},
+    {lv:'高风险',n:'文旅发展集团：资产负债率 71.4%，已突破 65% 监管警戒线',t:'1分钟前'},
+    {lv:'高风险',n:'高新产业投资：对外担保余额占净资产 38%，超比例限制',t:'3分钟前'},
+    {lv:'关注',n:'区机关事务中心：12处房产长期闲置，资产收益率低于 1%',t:'5分钟前',mid:true},
+    {lv:'关注',n:'交通产业集团：应收账款账龄超 1 年占比达 24.6%',t:'8分钟前',mid:true},
+    {lv:'关注',n:'区属 3 家单位固定资产未按期盘点，账实不符率 4.2%',t:'12分钟前',mid:true}
+  ],
+  companies:[
+    {n:'滨江城投集团',lv:'一级集团',a:98.6,d:62.4,r:24.8,p:2.14,yoy:11.2,h:'关注',code:'BJC T-001',
+      subs:[{n:'城市建设开发',v:38.2},{n:'安置房建设',v:26.5},{n:'市政工程',v:18.4},{n:'物业管理',v:9.1},{n:'建材贸易',v:6.4}]},
+    {n:'国资运营公司',lv:'一级集团',a:76.3,d:38.7,r:17.6,p:1.86,yoy:9.8,h:'健康',code:'G Y-002',
+      subs:[{n:'资本运营',v:28.6},{n:'股权管理',v:19.3},{n:'资产经营',v:14.2},{n:'融资租赁',v:9.8},{n:'产权交易',v:4.4}]},
+    {n:'交通产业集团',lv:'一级集团',a:58.9,d:34.2,r:13.2,p:1.12,yoy:7.4,h:'关注',code:'JT-003',
+      subs:[{n:'公交运营',v:21.4},{n:'道路运输',v:15.8},{n:'停车场经营',v:10.2},{n:'交通设施',v:7.1},{n:'物流服务',v:4.4}]},
+    {n:'水务环境集团',lv:'一级集团',a:42.7,d:23.8,r:9.8,p:.86,yoy:6.1,h:'健康',code:'SW-004',
+      subs:[{n:'自来水供应',v:17.6},{n:'污水处理',v:11.3},{n:'环境治理',v:7.2},{n:'管网建设',v:4.1},{n:'水质检测',v:2.5}]},
+    {n:'文旅发展集团',lv:'一级集团',a:31.4,d:22.4,r:7.4,p:.42,yoy:-3.6,h:'预警',code:'WL-005',
+      subs:[{n:'景区运营',v:12.8},{n:'文化传媒',v:8.4},{n:'酒店管理',v:5.2},{n:'会展服务',v:3.1},{n:'文创开发',v:1.9}]},
+    {n:'高新产业投资',lv:'一级集团',a:28.6,d:20.4,r:6.2,p:.38,yoy:14.7,h:'预警',code:'GX-006',
+      subs:[{n:'产业基金',v:11.2},{n:'科技孵化',v:7.6},{n:'股权投资',v:5.1},{n:'创新服务',v:3.0},{n:'成果转化',v:1.7}]}
+  ]
+};
+const C={cyan:'#00D4FF',green:'#00e5a8',yellow:'#ffc247',red:'#ff4d5a',purple:'#9b8cff',blue:'#3d8bff',txt:'#8fa9c9',line:'rgba(120,160,200,.12)'};
+
+/* ================= KPI ================= */
+function renderKPI(){
+  document.getElementById('kpiRow').innerHTML=DATA.kpis.map(k=>`
+    <div class="kpi" style="--accent:${k.c}">
+      <div class="lab">${k.lab}</div>
+      <div class="val">${k.val}<em>${k.unit}</em></div>
+      <div class="foot"><span class="${k.cls}">${k.trend}</span></div>
+      <div class="foot" style="margin-top:3px;opacity:.75">${k.foot}</div>
+    </div>`).join('');
+}
+
+/* ================= 图表通用 ================= */
+const charts={};
+function init(id){charts[id]=echarts.init(document.getElementById(id),null,{renderer:'canvas'});return charts[id]}
+const tipStyle={backgroundColor:'rgba(9,22,40,.94)',borderColor:'rgba(0,212,255,.35)',borderWidth:1,
+  textStyle:{color:'#e8f3ff',fontSize:11},extraCssText:'box-shadow:0 4px 20px rgba(0,0,0,.5);border-radius:4px'};
+
+/* 1. 全口径资产构成 */
+function chartAsset(){
+  const a=DATA.asset;
+  init('c-asset').setOption({
+    tooltip:{trigger:'item',...tipStyle,formatter:p=>`${p.name}<br/><b>${p.value} 亿元</b> (${p.percent}%)`},
+    legend:{bottom:0,textStyle:{color:C.txt,fontSize:10},itemWidth:9,itemHeight:9,itemGap:10,
+      data:['国企经营性资产','行政事业性资产']},
+    series:[{
+      type:'pie',radius:['48%','70%'],center:['50%','43%'],avoidLabelOverlap:true,
+      itemStyle:{borderColor:'#071224',borderWidth:3,borderRadius:4},
+      label:{show:true,formatter:'{b}\n{d}%',color:'#c9dcf2',fontSize:10,lineHeight:14},
+      labelLine:{lineStyle:{color:'rgba(0,212,255,.3)'}},
+      data:[
+        {name:'国企经营性资产',value:a.state,itemStyle:{color:new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#00b8e6'},{offset:1,color:'#005f8c'}]),shadowColor:'rgba(0,184,230,.4)',shadowBlur:18}},
+        {name:'行政事业性资产',value:a.adm,itemStyle:{color:new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#9b8cff'},{offset:1,color:'#4a3fa0'}]),shadowColor:'rgba(155,140,255,.35)',shadowBlur:18}}
+      ]
+    },{
+      type:'pie',radius:['30%','38%'],center:['50%','43%'],silent:true,
+      label:{show:true,position:'center',formatter:()=>`486.32\n亿元`,color:'#fff',fontSize:18,fontWeight:700,lineHeight:22},
+      labelLine:{show:false},
+      data:[{value:1,itemStyle:{color:'rgba(0,212,255,.05)'}}]
+    }]
+  });
+}
+
+/* 2. 行政事业资产分类 */
+function chartAdm(){
+  const d=[...DATA.adm].sort((a,b)=>a.v-b.v);
+  init('c-adm').setOption({
+    grid:{left:82,right:56,top:8,bottom:4},
+    tooltip:{trigger:'axis',axisPointer:{type:'shadow'},...tipStyle,formatter:p=>`${p[0].name}<br/><b>${p[0].value} 亿元</b>`},
+    xAxis:{type:'value',show:false},
+    yAxis:{type:'category',data:d.map(x=>x.n),axisLine:{show:false},axisTick:{show:false},
+      axisLabel:{color:C.txt,fontSize:10.5}},
+    series:[{
+      type:'bar',barWidth:11,
+      itemStyle:{borderRadius:6,color:new echarts.graphic.LinearGradient(0,0,1,0,[{offset:0,color:'rgba(155,140,255,.25)'},{offset:1,color:'#9b8cff'}])},
+      label:{show:true,position:'right',color:'#cfe0f5',fontSize:10,formatter:'{c} 亿'},
+      data:d.map(x=>x.v)
+    }]
+  });
+}
+
+/* 3. 资产负债趋势 */
+function chartTrend(n=6){
+  const t=DATA.trend,m=t.m.slice(-n),a=t.asset.slice(-n),d=t.debt.slice(-n);
+  const rate=a.map((v,i)=>(d[i]/v*100).toFixed(2));
+  init('c-trend').setOption({
+    grid:{left:48,right:46,top:32,bottom:24},
+    tooltip:{trigger:'axis',...tipStyle,axisPointer:{type:'line',lineStyle:{color:'rgba(0,212,255,.4)'}}},
+    legend:{top:0,right:0,textStyle:{color:C.txt,fontSize:10},itemWidth:14,itemHeight:8,
+      data:['资产总额','负债总额','资产负债率']},
+    xAxis:{type:'category',data:m,boundaryGap:false,axisLine:{lineStyle:{color:C.line}},axisTick:{show:false},
+      axisLabel:{color:C.txt,fontSize:10.5}},
+    yAxis:[
+      {type:'value',name:'亿元',min:220,max:520,nameTextStyle:{color:C.txt,fontSize:10},
+        axisLabel:{color:C.txt,fontSize:10},splitLine:{lineStyle:{color:C.line,type:'dashed'}},axisLine:{show:false}},
+      {type:'value',name:'%',min:50,max:62,nameTextStyle:{color:C.txt,fontSize:10},
+        axisLabel:{color:C.txt,fontSize:10,formatter:'{value}%'},splitLine:{show:false},axisLine:{show:false}}
+    ],
+    series:[
+      {name:'资产总额',type:'line',smooth:true,data:a,symbol:'circle',symbolSize:6,
+        lineStyle:{width:2.5,color:C.cyan,shadowColor:C.cyan,shadowBlur:10},itemStyle:{color:C.cyan},
+        areaStyle:{color:new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'rgba(0,212,255,.32)'},{offset:1,color:'rgba(0,212,255,0)'}])}},
+      {name:'负债总额',type:'line',smooth:true,data:d,symbol:'circle',symbolSize:6,
+        lineStyle:{width:2.5,color:C.purple},itemStyle:{color:C.purple},
+        areaStyle:{color:new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'rgba(155,140,255,.22)'},{offset:1,color:'rgba(155,140,255,0)'}])}},
+      {name:'资产负债率',type:'line',yAxisIndex:1,smooth:true,data:rate,symbol:'none',
+        lineStyle:{width:1.8,color:C.yellow,type:'dashed'},itemStyle:{color:C.yellow}}
+    ]
+  },true);
+}
+
+/* 4. 营收 TOP */
+function chartRevenue(){
+  const d=[...DATA.revenue].sort((a,b)=>a.v-b.v);
+  init('c-revenue').setOption({
+    grid:{left:88,right:48,top:6,bottom:2},
+    tooltip:{trigger:'axis',axisPointer:{type:'shadow'},...tipStyle,formatter:p=>`${p[0].name}<br/><b>${p[0].value} 亿元</b>`},
+    xAxis:{type:'value',show:false},
+    yAxis:{type:'category',data:d.map(x=>x.n),axisLine:{show:false},axisTick:{show:false},
+      axisLabel:{color:C.txt,fontSize:10.5}},
+    series:[{type:'bar',barWidth:12,
+      itemStyle:{borderRadius:6,color:new echarts.graphic.LinearGradient(0,0,1,0,[{offset:0,color:'rgba(0,229,168,.22)'},{offset:1,color:C.green}])},
+      label:{show:true,position:'right',color:'#dff5ee',fontSize:10,formatter:'{c} 亿'},
+      data:d.map(x=>x.v)}]
+  });
+}
+
+/* 5. 资产负债率仪表盘 */
+function chartGauge(){
+  init('c-gauge').setOption({
+    series:[{
+      type:'gauge',startAngle:210,endAngle:-30,min:0,max:100,center:['50%','57%'],radius:'92%',
+      axisLine:{lineStyle:{width:12,color:[[0.55,C.green],[0.65,C.yellow],[1,C.red]]}},
+      pointer:{icon:'triangle',length:'58%',width:5,itemStyle:{color:'#fff',shadowColor:'rgba(0,0,0,.4)',shadowBlur:8}},
+      axisTick:{distance:-16,length:4,lineStyle:{color:'rgba(255,255,255,.5)',width:1}},
+      splitLine:{distance:-18,length:8,lineStyle:{color:'rgba(255,255,255,.6)',width:1.5}},
+      axisLabel:{distance:-30,color:C.txt,fontSize:9},
+      title:{show:true,offsetCenter:[0,'32%'],color:C.txt,fontSize:11},
+      detail:{valueAnimation:true,offsetCenter:[0,'8%'],color:'#fff',fontSize:28,fontWeight:700,
+        formatter:v=>v.toFixed(2)+'%'},
+      data:[{value:55.19,name:'全区综合资产负债率'}]
+    }]
+  });
+}
+
+/* 6. 健康度画像 */
+function chartHealth(){
+  const h=DATA.health,colors=[C.green,C.yellow,C.red];
+  init('c-health').setOption({
+    tooltip:{trigger:'item',...tipStyle,formatter:p=>`${p.name}<br/><b>${p.value} 户</b>`},
+    legend:{orient:'horizontal',bottom:2,left:'center',textStyle:{color:C.txt,fontSize:10.5},itemWidth:9,itemHeight:9,itemGap:16},
+    series:[{
+      type:'pie',radius:['46%','66%'],center:['50%','44%'],
+      itemStyle:{borderColor:'#071224',borderWidth:3,borderRadius:4},
+      label:{show:false},
+      data:h.map((x,i)=>({name:x.n,value:x.v,itemStyle:{color:colors[i],shadowColor:colors[i],shadowBlur:14}}))
+    },{
+      type:'pie',radius:['0','34%'],center:['50%','44%'],silent:true,label:{show:false},data:[{value:1,itemStyle:{color:'rgba(0,212,255,.04)'}}]
+    }],
+    graphic:[{type:'text',left:'43%',top:'37%',style:{text:'28',fill:'#fff',fontSize:24,fontWeight:700}},
+      {type:'text',left:'41.5%',top:'50%',style:{text:'户监管企业',fill:C.txt,fontSize:10}}]
+  });
+}
+
+/* ================= 预警 / 表格 ================= */
+function renderWarns(){
+  document.getElementById('warnList').innerHTML=DATA.warns.map(w=>`
+    <div class="warn ${w.mid?'mid':''}">
+      <span class="lv">${w.lv}</span>
+      <div class="c"><b>${w.n}</b><span>监管规则自动触发 · 已推送责任单位</span></div>
+      <time>${w.t}</time>
+    </div>`).join('');
+}
+function renderTable(){
+  const hTag={'健康':'t-ok','关注':'t-watch','预警':'t-risk'};
+  document.getElementById('tbody').innerHTML=DATA.companies.map((c,i)=>`
+    <tr data-i="${i}">
+      <td style="color:var(--txt3)">${String(i+1).padStart(2,'0')}</td>
+      <td style="color:#fff;font-weight:600">${c.n}</td>
+      <td><span style="color:var(--cyan)">${c.lv}</span></td>
+      <td class="num">${c.a.toFixed(2)}</td>
+      <td class="num">${c.d.toFixed(2)}</td>
+      <td class="num" style="color:${c.d/c.a>0.65?C.red:(c.d/c.a>0.55?C.yellow:C.green)}">${(c.d/c.a*100).toFixed(2)}%</td>
+      <td class="num">${c.r.toFixed(2)}</td>
+      <td class="num">${c.p.toFixed(2)}</td>
+      <td class="num ${c.yoy>=0?'up':'down'}">${c.yoy>=0?'+':''}${c.yoy.toFixed(1)}%</td>
+      <td><span class="tag ${hTag[c.h]}">${c.h}</span></td>
+    </tr>`).join('');
+  document.querySelectorAll('#tbody tr').forEach(tr=>tr.onclick=()=>openModal(+tr.dataset.i));
+}
+function openModal(i){
+  const c=DATA.companies[i];
+  document.getElementById('mName').textContent=c.n;
+  document.getElementById('mSub').textContent=`统一社会信用代码 ${c.code} · ${c.lv} · 数据截止 2026-11-24 10:25`;
+  const cells=[['资产总额',c.a.toFixed(2),'亿元'],['负债总额',c.d.toFixed(2),'亿元'],
+    ['资产负债率',(c.d/c.a*100).toFixed(2),'%'],['营业收入',c.r.toFixed(2),'亿元']];
+  document.getElementById('mGrid').innerHTML=cells.map(x=>`<div class="mcell"><div class="k">${x[0]}</div><div class="v">${x[1]}<em> ${x[2]}</em></div></div>`).join('');
+  const mx=Math.max(...c.subs.map(s=>s.v));
+  document.getElementById('mBars').innerHTML=c.subs.map(s=>`
+    <div class="bar-row"><div class="bl">${s.n}</div><div class="bt"><i style="width:${s.v/mx*100}%"></i></div><div class="bv">${s.v} 亿</div></div>`).join('');
+  const note=c.h==='预警'?'⚠ 该企业触发风险预警规则，建议核查负债结构及担保情况。':
+    c.h==='关注'?'⚠ 该企业存在关注类指标，建议持续跟踪应收账款及现金流。':
+    '✓ 企业各项监管指标处于合理区间，未触发预警规则。';
+  document.getElementById('mNote').innerHTML=note+'<br/>数据来源：企业财务快报 · 国有资产管理系统 · 财政预算一体化平台（示例数据）';
+  document.getElementById('mask').classList.add('show');
+}
+
+/* ================= 初始化 ================= */
+function clock(){
+  const d=new Date(),p=n=>String(n).padStart(2,'0');
+  document.getElementById('clock').textContent=`${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  document.getElementById('date').textContent=`${d.getFullYear()}年${p(d.getMonth()+1)}月${p(d.getDate())}日 星期${'日一二三四五六'[d.getDay()]}`;
+}
+window.addEventListener('resize',()=>Object.values(charts).forEach(c=>c.resize()));
+document.getElementById('mclose').onclick=()=>document.getElementById('mask').classList.remove('show');
+document.getElementById('mask').onclick=e=>{if(e.target.id==='mask')e.currentTarget.classList.remove('show')};
+document.querySelectorAll('#trendTabs .tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('#trendTabs .tab').forEach(x=>x.classList.remove('on'));
+  t.classList.add('on');chartTrend(+t.dataset.k);
+});
+
+renderKPI();chartAsset();chartAdm();chartTrend();chartRevenue();chartGauge();chartHealth();
+renderWarns();renderTable();clock();setInterval(clock,1000);
+</script>
+</body>
+</html>
